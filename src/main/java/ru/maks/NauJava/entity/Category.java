@@ -3,6 +3,8 @@ package ru.maks.NauJava.entity;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -25,12 +27,7 @@ public class Category {
     @Column
     private String color;
 
-    @Column(length = 500)
-    private String description;
-
-    @Column
-    private String icon;
-
+    @JsonIgnore
     @OneToMany(mappedBy = "category")
     private List<Task> tasks = new ArrayList<>();
 
