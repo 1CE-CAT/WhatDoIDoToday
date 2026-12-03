@@ -40,6 +40,12 @@ public class Tag {
     public Set<Task> getTasks() { return tasks; }
     public void setTasks(Set<Task> tasks) { this.tasks = tasks; }
 
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
     @Override
     public String toString() {
         return "Tag{id=" + id + ", name='" + name + "'}";
