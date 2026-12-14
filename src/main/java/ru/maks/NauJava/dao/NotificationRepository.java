@@ -9,7 +9,7 @@ import ru.maks.NauJava.entity.Notification;
 public interface NotificationRepository extends CrudRepository<Notification, Long> {
 
     /**
-     * Возвращает оповещения пользователя, отсортированные от новых к старым.
+     * Возвращает оповещения пользователя, отсортированные по убыванию времени срабатывания.
      *
      * @param userId идентификатор пользователя
      * @return список оповещений
@@ -17,10 +17,10 @@ public interface NotificationRepository extends CrudRepository<Notification, Lon
     List<Notification> findByUserIdOrderByTriggeredAtDesc(Long userId);
 
     /**
-     * Проверяет, существует ли уже оповещение по конкретной задаче.
+     * Проверяет наличие оповещения по задаче.
      *
      * @param taskId идентификатор задачи
-     * @return true, если оповещение уже создано
+     * @return {@code true}, если оповещение уже создано
      */
     boolean existsByTaskId(Long taskId);
 }

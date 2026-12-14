@@ -23,6 +23,12 @@ public class UserServiceImpl implements UserService {
     private final CommentRepository commentRepository;
     private final PasswordEncoder passwordEncoder;
 
+    /**
+     * @param userRepository репозиторий пользователей
+     * @param taskRepository репозиторий задач
+     * @param commentRepository репозиторий комментариев
+     * @param passwordEncoder кодировщик паролей
+     */
     @Autowired
     public UserServiceImpl(UserRepository userRepository,
                            TaskRepository taskRepository,

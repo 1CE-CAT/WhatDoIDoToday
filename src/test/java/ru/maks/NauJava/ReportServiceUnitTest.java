@@ -1,12 +1,23 @@
 package ru.maks.NauJava;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Mockito;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import ru.maks.NauJava.dao.ReportRepository;
 import ru.maks.NauJava.dao.TaskRepository;
 import ru.maks.NauJava.dao.UserRepository;
@@ -15,12 +26,6 @@ import ru.maks.NauJava.entity.ReportStatus;
 import ru.maks.NauJava.entity.Task;
 import ru.maks.NauJava.entity.TaskStatus;
 import ru.maks.NauJava.service.ReportServiceImpl;
-
-import java.util.List;
-import java.util.Optional;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ReportServiceUnitTest {
@@ -81,7 +86,7 @@ class ReportServiceUnitTest {
     }
 
     @Test
-    void generateReportAsync_Success_GeneratesHtmlAndMarksCompleted() {
+    void generateReportAsync_Success_GeneratesHtmlAndMarksCompleted() throws Exception {
         Report report = new Report();
         report.setId(1L);
         report.setStatus(ReportStatus.CREATED);
@@ -97,6 +102,7 @@ class ReportServiceUnitTest {
         when(reportRepository.save(any(Report.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         reportService.generateReportAsync(1L);
+        waitUntil(() -> report.getStatus() != ReportStatus.CREATED);
 
         Assertions.assertEquals(ReportStatus.COMPLETED, report.getStatus());
         Assertions.assertNotNull(report.getContent());
@@ -107,7 +113,7 @@ class ReportServiceUnitTest {
     }
 
     @Test
-    void generateReportAsync_ExceptionThrown_MarksErrorStatus() {
+    void generateReportAsync_ExceptionThrown_MarksErrorStatus() throws Exception {
         Report report = new Report();
         report.setId(2L);
         report.setStatus(ReportStatus.CREATED);
@@ -117,10 +123,21 @@ class ReportServiceUnitTest {
         when(reportRepository.save(any(Report.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         reportService.generateReportAsync(2L);
+        waitUntil(() -> report.getStatus() != ReportStatus.CREATED);
 
         Assertions.assertEquals(ReportStatus.ERROR, report.getStatus());
         Assertions.assertNotNull(report.getContent());
-        Assertions.assertTrue(report.getContent().contains("DB недоступна"));
+        Assertions.assertTrue(report.getContent().contains("Ошибка при подсчёте пользователей"));
         verify(reportRepository, times(1)).save(report);
+    }
+
+    private void waitUntil(BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 3000;
+        while (System.currentTimeMillis() < deadline) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(50);
+        }
     }
 }

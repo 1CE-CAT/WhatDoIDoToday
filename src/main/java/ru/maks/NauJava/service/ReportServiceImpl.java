@@ -24,6 +24,11 @@ public class ReportServiceImpl implements ReportService {
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
 
+    /**
+     * @param reportRepository репозиторий отчётов
+     * @param userRepository репозиторий пользователей
+     * @param taskRepository репозиторий задач
+     */
     @Autowired
     public ReportServiceImpl(ReportRepository reportRepository,
                              UserRepository userRepository,

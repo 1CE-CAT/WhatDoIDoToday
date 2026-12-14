@@ -1,24 +1,42 @@
 package ru.maks.NauJava;
 
+import java.nio.charset.StandardCharsets;
+import java.security.Principal;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
-import ru.maks.NauJava.dao.TaskRepository;
-import ru.maks.NauJava.dao.UserRepository;
+
 import ru.maks.NauJava.entity.Report;
 import ru.maks.NauJava.entity.ReportStatus;
-import ru.maks.NauJava.entity.Role;
 import ru.maks.NauJava.entity.Task;
 import ru.maks.NauJava.entity.TaskStatus;
-import ru.maks.NauJava.entity.User;
+import ru.maks.NauJava.service.NotificationService;
 import ru.maks.NauJava.service.ReportService;
+import ru.maks.NauJava.service.TaskService;
+import ru.maks.NauJava.service.UserService;
 import ru.maks.NauJava.web.GlobalExceptionHandler;
 import ru.maks.NauJava.web.LoginController;
 import ru.maks.NauJava.web.RegistrationController;
@@ -26,42 +44,42 @@ import ru.maks.NauJava.web.ReportController;
 import ru.maks.NauJava.web.TaskRestController;
 import ru.maks.NauJava.web.TaskViewController;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
 @ExtendWith(MockitoExtension.class)
 class WebLayerTest {
 
     @Mock
     private ReportService reportService;
     @Mock
-    private TaskRepository taskRepository;
+    private TaskService taskService;
     @Mock
-    private UserRepository userRepository;
+    private NotificationService notificationService;
     @Mock
-    private PasswordEncoder passwordEncoder;
+    private UserService userService;
 
     private MockMvc mockMvc;
+    private Principal principal;
 
     @BeforeEach
     void setUp() {
+        principal = () -> "ivan";
+
         InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
         viewResolver.setPrefix("/templates/");
         viewResolver.setSuffix(".html");
 
+        StringHttpMessageConverter utf8StringConverter = new StringHttpMessageConverter(StandardCharsets.UTF_8);
+        utf8StringConverter.setWriteAcceptCharset(false);
+
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new ReportController(reportService),
-                        new TaskRestController(taskRepository),
-                        new TaskViewController(taskRepository),
-                        new RegistrationController(userRepository, passwordEncoder),
+                        new TaskRestController(taskService),
+                        new TaskViewController(taskService, notificationService),
+                        new RegistrationController(userService),
                         new LoginController()
+                )
+                .setMessageConverters(
+                        utf8StringConverter,
+                        new org.springframework.http.converter.json.JacksonJsonHttpMessageConverter()
                 )
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setViewResolvers(viewResolver)
@@ -132,12 +150,12 @@ class WebLayerTest {
         task.setId(7L);
         task.setTitle("Срочная задача");
         task.setStatus(TaskStatus.NEW);
+        task.setDeadline(LocalDateTime.of(2026, 11, 20, 12, 0));
 
-        LocalDateTime deadline = LocalDateTime.of(2026, 12, 1, 10, 0);
-        when(taskRepository.findByStatusAndDeadlineBefore(TaskStatus.NEW, deadline))
-                .thenReturn(List.of(task));
+        when(taskService.getUserTasks("ivan", TaskStatus.NEW, true)).thenReturn(List.of(task));
 
         mockMvc.perform(get("/api/task/search-by-status")
+                        .principal(principal)
                         .param("status", "NEW")
                         .param("date", "2026-12-01T10:00:00"))
                 .andExpect(status().isOk())
@@ -145,34 +163,36 @@ class WebLayerTest {
     }
 
     @Test
-    void searchByUser_ThrowsIllegalArgument_HandledAs400() throws Exception {
-        when(taskRepository.findByUserName("bad"))
-                .thenThrow(new IllegalArgumentException("Некорректное имя"));
+    void listMyTasks_ThrowsIllegalArgument_HandledAs400() throws Exception {
+        when(taskService.getUserTasks("ivan", null, null))
+                .thenThrow(new IllegalArgumentException("Некорректный фильтр"));
 
-        mockMvc.perform(get("/api/task/search-by-user").param("userName", "bad"))
+        mockMvc.perform(get("/api/task").principal(principal))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Ошибка в запросе"))
-                .andExpect(jsonPath("$.message").value("Некорректное имя"));
+                .andExpect(jsonPath("$.message").value("Некорректный фильтр"));
     }
 
     @Test
-    void searchByUser_UnexpectedException_HandledAs500() throws Exception {
-        when(taskRepository.findByUserName("boom"))
+    void listMyTasks_UnexpectedException_HandledAs500() throws Exception {
+        when(taskService.getUserTasks("ivan", null, null))
                 .thenThrow(new RuntimeException("Неожиданный сбой"));
 
-        mockMvc.perform(get("/api/task/search-by-user").param("userName", "boom"))
+        mockMvc.perform(get("/api/task").principal(principal))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").value("Внутренняя ошибка сервера"));
     }
 
     @Test
     void viewTasks_PopulatesModelAndReturnsTaskTemplate() throws Exception {
-        when(taskRepository.findAll()).thenReturn(List.of(new Task()));
+        when(taskService.getUserTasks("ivan", null, null)).thenReturn(List.of(new Task()));
+        when(notificationService.getUserNotifications("ivan")).thenReturn(List.of());
 
-        mockMvc.perform(get("/view/task"))
+        mockMvc.perform(get("/view/task").principal(principal))
                 .andExpect(status().isOk())
                 .andExpect(view().name("task"))
-                .andExpect(model().attributeExists("task"));
+                .andExpect(model().attributeExists("tasks"))
+                .andExpect(model().attributeExists("notifications"));
     }
 
     @Test
@@ -187,10 +207,7 @@ class WebLayerTest {
     }
 
     @Test
-    void registrationPost_NewUser_SavesWithEncodedPasswordAndRedirects() throws Exception {
-        when(userRepository.existsByName("newuser")).thenReturn(false);
-        when(passwordEncoder.encode("secret")).thenReturn("encodedSecret");
-
+    void registrationPost_NewUser_DelegatesToServiceAndRedirects() throws Exception {
         mockMvc.perform(post("/registration")
                         .param("name", "newuser")
                         .param("email", "new@example.com")
@@ -198,16 +215,13 @@ class WebLayerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
 
-        verify(userRepository, times(1)).save(argThat((User u) ->
-                "newuser".equals(u.getName()) &&
-                "encodedSecret".equals(u.getPassword()) &&
-                u.getRole() == Role.USER
-        ));
+        verify(userService, times(1)).addUser(any());
     }
 
     @Test
     void registrationPost_DuplicateUser_ReturnsFormWithMessage() throws Exception {
-        when(userRepository.existsByName("admin")).thenReturn(true);
+        doThrow(new IllegalArgumentException("Пользователь с таким именем уже существует!"))
+                .when(userService).addUser(any());
 
         mockMvc.perform(post("/registration")
                         .param("name", "admin")
@@ -216,6 +230,6 @@ class WebLayerTest {
                 .andExpect(view().name("registration"))
                 .andExpect(model().attribute("message", "Пользователь с таким именем уже существует!"));
 
-        verify(userRepository, never()).save(any());
+        verify(userService, times(1)).addUser(any());
     }
 }

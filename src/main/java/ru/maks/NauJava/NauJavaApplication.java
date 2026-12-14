@@ -2,14 +2,16 @@ package ru.maks.NauJava;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
-@EnableAsync
+@EnableScheduling
 public class NauJavaApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(NauJavaApplication.class, args);
-	}
-
+    /**
+     * @param args аргументы командной строки
+     */
+    public static void main(String[] args) {
+        SpringApplication.run(NauJavaApplication.class, args);
+    }
 }

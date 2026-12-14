@@ -1,34 +1,147 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <title>Список задач</title>
+    <title>Мои задачи — To-Do List</title>
     <style>
-        table { border-collapse: collapse; width: 100%; }
-        th, td { border: 1px solid black; padding: 8px; text-align: left; }
-        th { background-color: #f2f2f2; }
+        body { font-family: Arial, sans-serif; margin: 24px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background-color: #f4f4f4; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .panel { border: 1px solid #ddd; padding: 14px; margin-bottom: 18px; border-radius: 6px; }
+        .row-gap { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .msg-ok { color: green; margin-bottom: 12px; }
+        .msg-err { color: crimson; margin-bottom: 12px; }
+        .unread { font-weight: bold; background-color: #fffbe6; }
     </style>
 </head>
 <body>
-    <h1>Список всех задач (To-Do List)</h1>
-    
-    <table>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Название</th>
-                <th>Статус</th>
-                <th>Дедлайн</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="task : ${task}">
-                <td th:text="${task.id}">1</td>
-                <td th:text="${task.title}">Купить хлеб</td>
-                <td th:text="${task.status}">NEW</td>
-                <td th:text="${task.deadline}">2026-10-10</td>
-            </tr>
-        </tbody>
-    </table>
+<div class="topbar">
+    <div>
+        <h1>Мои задачи (<span th:text="${username}">user</span>)</h1>
+    </div>
+    <div>
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/users}" style="margin-right: 12px;">Админ-панель</a>
+        <form th:action="@{/logout}" method="post" style="display:inline;">
+            <button type="submit">Выйти</button>
+        </form>
+    </div>
+</div>
+
+<div th:if="${successMessage}" class="msg-ok" th:text="${successMessage}"></div>
+<div th:if="${errorMessage}" class="msg-err" th:text="${errorMessage}"></div>
+
+<div class="panel">
+    <h2>Оповещения по дедлайнам</h2>
+    <div th:if="${#lists.isEmpty(notifications)}">Оповещений пока нет.</div>
+    <ul th:if="${!#lists.isEmpty(notifications)}">
+        <li th:each="n : ${notifications}" th:classappend="${!n.read} ? 'unread'">
+            <span th:text="${n.message}">Дедлайн задачи</span>
+            <small th:text="' (' + ${#temporals.format(n.triggeredAt, 'dd.MM.yyyy HH:mm')} + ')'"></small>
+            <form th:if="${!n.read}" th:action="@{/view/notification/{id}/read(id=${n.id})}" method="post" style="display:inline; margin-left: 8px;">
+                <button type="submit">Прочитано</button>
+            </form>
+        </li>
+    </ul>
+</div>
+
+<div class="panel">
+    <h2 th:text="${editingTask != null} ? 'Редактировать задачу' : 'Новая задача'">Новая задача</h2>
+
+    <form th:if="${editingTask == null}" th:action="@{/view/task/create}" method="post" class="row-gap">
+        <input type="text" name="title" placeholder="Название задачи" required>
+        <input type="text" name="description" placeholder="Описание">
+        <input type="datetime-local" name="deadline">
+        <label>
+            <input type="checkbox" name="notificationEnabled" value="true">
+            Оповещать о дедлайне
+        </label>
+        <button type="submit">Добавить</button>
+    </form>
+
+    <form th:if="${editingTask != null}" th:action="@{/view/task/{id}/update(id=${editingTask.id})}" method="post" class="row-gap">
+        <input type="text" name="title" th:value="${editingTask.title}" required>
+        <input type="text" name="description" th:value="${editingTask.description}">
+        <select name="status">
+            <option th:each="st : ${statuses}"
+                    th:value="${st}"
+                    th:text="${st}"
+                    th:selected="${st == editingTask.status}"></option>
+        </select>
+        <input type="datetime-local" name="deadline"
+               th:value="${editingTask.deadline != null ? #temporals.format(editingTask.deadline, 'yyyy-MM-dd''T''HH:mm') : ''}">
+        <label>
+            <input type="checkbox" name="notificationEnabled" value="true" th:checked="${editingTask.notificationEnabled}">
+            Оповещать о дедлайне
+        </label>
+        <button type="submit">Сохранить</button>
+        <a th:href="@{/view/task}">Отмена</a>
+    </form>
+</div>
+
+<div class="panel">
+    <form th:action="@{/view/task}" method="get" class="row-gap">
+        <label>
+            Статус:
+            <select name="status">
+                <option value="">Все</option>
+                <option th:each="st : ${statuses}"
+                        th:value="${st}"
+                        th:text="${st}"
+                        th:selected="${st == selectedStatus}"></option>
+            </select>
+        </label>
+        <label>
+            Сортировка по дедлайну:
+            <select name="sortDeadline">
+                <option value="" th:selected="${sortDeadline == null || sortDeadline == ''}">По умолчанию</option>
+                <option value="asc" th:selected="${sortDeadline == 'asc'}">Сначала ближайшие</option>
+                <option value="desc" th:selected="${sortDeadline == 'desc'}">Сначала дальние</option>
+            </select>
+        </label>
+        <button type="submit">Применить</button>
+        <a th:href="@{/view/task}">Сбросить</a>
+    </form>
+</div>
+
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Название</th>
+        <th>Описание</th>
+        <th>Статус</th>
+        <th>Дедлайн</th>
+        <th>Оповещение</th>
+        <th>Действия</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="t : ${tasks}">
+        <td th:text="${t.id}">1</td>
+        <td th:text="${t.title}">Задача</td>
+        <td th:text="${t.description}">Описание</td>
+        <td th:text="${t.status}">NEW</td>
+        <td th:text="${t.deadline != null ? #temporals.format(t.deadline, 'dd.MM.yyyy HH:mm') : '—'}">—</td>
+        <td th:text="${t.notificationEnabled} ? 'Вкл' : 'Выкл'">Выкл</td>
+        <td class="row-gap">
+            <form th:action="@{/view/task/{id}/status(id=${t.id})}" method="post" style="display:inline;">
+                <select name="status" onchange="this.form.submit()">
+                    <option th:each="st : ${statuses}"
+                            th:value="${st}"
+                            th:text="${st}"
+                            th:selected="${st == t.status}"></option>
+                </select>
+            </form>
+            <a th:href="@{/view/task(editTaskId=${t.id}, status=${selectedStatus}, sortDeadline=${sortDeadline})}">Редактировать</a>
+            <form th:action="@{/view/task/{id}/delete(id=${t.id})}" method="post" style="display:inline;">
+                <button type="submit">Удалить</button>
+            </form>
+        </td>
+    </tr>
+    </tbody>
+</table>
 </body>
 </html>
