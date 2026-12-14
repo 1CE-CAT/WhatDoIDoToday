@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Администрирование пользователей</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background-color: #f4f4f4; }
+        .msg-ok { color: green; margin-bottom: 12px; }
+        .msg-err { color: crimson; margin-bottom: 12px; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <h1>Панель администратора — Пользователи</h1>
+    <div>
+        <a th:href="@{/view/task}">К моим задачам</a>
+        <form th:action="@{/logout}" method="post" style="display:inline; margin-left: 12px;">
+            <button type="submit">Выйти</button>
+        </form>
+    </div>
+</div>
+
+<div th:if="${successMessage}" class="msg-ok" th:text="${successMessage}"></div>
+<div th:if="${errorMessage}" class="msg-err" th:text="${errorMessage}"></div>
+
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Имя пользователя</th>
+        <th>Email</th>
+        <th>Роль</th>
+        <th>Статус</th>
+        <th>Действие</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="u : ${users}">
+        <td th:text="${u.id}">1</td>
+        <td th:text="${u.name}">user</td>
+        <td th:text="${u.email}">user@example.com</td>
+        <td th:text="${u.role}">USER</td>
+        <td th:text="${u.blocked} ? 'Заблокирован' : 'Активен'">Активен</td>
+        <td>
+            <form th:action="@{/admin/users/{id}/toggle-block(id=${u.id})}" method="post">
+                <button type="submit" th:text="${u.blocked} ? 'Разблокировать' : 'Заблокировать'">
+                    Заблокировать
+                </button>
+            </form>
+        </td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>

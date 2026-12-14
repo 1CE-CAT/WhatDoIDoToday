@@ -43,6 +43,9 @@ public class Task {
     @Column
     private LocalDateTime deadline;
 
+    @Column(nullable = false)
+    private boolean notificationEnabled = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
@@ -80,6 +83,9 @@ public class Task {
     public LocalDateTime getDeadline() { return deadline; }
     public void setDeadline(LocalDateTime deadline) { this.deadline = deadline; }
 
+    public boolean isNotificationEnabled() { return notificationEnabled; }
+    public void setNotificationEnabled(boolean notificationEnabled) { this.notificationEnabled = notificationEnabled; }
+
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
 
@@ -94,6 +100,10 @@ public class Task {
 
     @Override
     public String toString() {
-        return "Task{id=" + id + ", title='" + title + "', status=" + status + ", deadline=" + deadline + "}";
+        return "Task{id=" + id
+                + ", title='" + title + '\''
+                + ", status=" + status
+                + ", deadline=" + deadline
+                + ", notificationEnabled=" + notificationEnabled + "}";
     }
 }

@@ -8,12 +8,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import ru.maks.NauJava.dao.CommentRepository;
 import ru.maks.NauJava.dao.TaskRepository;
 import ru.maks.NauJava.dao.UserRepository;
 import ru.maks.NauJava.entity.Comment;
+import ru.maks.NauJava.entity.Role;
 import ru.maks.NauJava.entity.Task;
 import ru.maks.NauJava.entity.TaskStatus;
 import ru.maks.NauJava.entity.User;
@@ -24,7 +25,7 @@ class UserServiceTest {
 
     private final UserService userService;
 
-    @SpyBean
+    @MockitoSpyBean
     private UserRepository userRepository;
 
     @Autowired
@@ -34,17 +35,13 @@ class UserServiceTest {
     private CommentRepository commentRepository;
 
     @Autowired
-    public UserServiceTest(UserService userService) {
+    UserServiceTest(UserService userService) {
         this.userService = userService;
     }
 
     @Test
     void testDeleteUserAndRelatedData_Success() {
-        User user = new User();
-        user.setName("DeleteMe_" + UUID.randomUUID());
-        user.setEmail(UUID.randomUUID() + "@test.com");
-        user.setPassword("password");
-        userRepository.save(user);
+        User user = createUser("DeleteMe_");
 
         Task task = new Task();
         task.setTitle("Задача для удаления");
@@ -55,6 +52,7 @@ class UserServiceTest {
 
         Comment comment = new Comment();
         comment.setText("Комментарий для удаления");
+        comment.setAuthor(user.getName());
         comment.setCreatedAt(LocalDateTime.now());
         comment.setTask(task);
         commentRepository.save(comment);
@@ -72,11 +70,7 @@ class UserServiceTest {
 
     @Test
     void testDeleteUserAndRelatedData_Rollback() {
-        User user = new User();
-        user.setName("RollbackUser_" + UUID.randomUUID());
-        user.setEmail(UUID.randomUUID() + "@test.com");
-        user.setPassword("password");
-        userRepository.save(user);
+        User user = createUser("RollbackUser_");
 
         Task task = new Task();
         task.setTitle("Задача для отката");
@@ -86,6 +80,7 @@ class UserServiceTest {
 
         Comment comment = new Comment();
         comment.setText("Комментарий для отката");
+        comment.setAuthor(user.getName());
         comment.setCreatedAt(LocalDateTime.now());
         comment.setTask(task);
         commentRepository.save(comment);
@@ -95,16 +90,23 @@ class UserServiceTest {
         Long commentId = comment.getId();
 
         Mockito.doThrow(new RuntimeException("Симуляция сбоя базы данных при удалении пользователя"))
-               .when(userRepository).delete(Mockito.any(User.class));
-        Assertions.assertThrows(RuntimeException.class, () -> {
-            userService.deleteUserAndRelatedData(userId);
-        });
+                .when(userRepository).delete(Mockito.any(User.class));
+        Assertions.assertThrows(RuntimeException.class, () -> userService.deleteUserAndRelatedData(userId));
 
-        Assertions.assertTrue(userRepository.findById(userId).isPresent(), 
+        Assertions.assertTrue(userRepository.findById(userId).isPresent(),
                 "ОШИБКА: Пользователь был удален, хотя транзакция должна была откатиться!");
-        Assertions.assertTrue(taskRepository.findById(taskId).isPresent(), 
+        Assertions.assertTrue(taskRepository.findById(taskId).isPresent(),
                 "ОШИБКА: Задача была удалена, хотя транзакция должна была откатиться!");
-        Assertions.assertTrue(commentRepository.findById(commentId).isPresent(), 
+        Assertions.assertTrue(commentRepository.findById(commentId).isPresent(),
                 "ОШИБКА: Комментарий был удален, хотя транзакция должна была откатиться!");
+    }
+
+    private User createUser(String prefix) {
+        User user = new User();
+        user.setName(prefix + UUID.randomUUID());
+        user.setEmail(UUID.randomUUID() + "@test.com");
+        user.setPassword("password");
+        user.setRole(Role.USER);
+        return userRepository.save(user);
     }
 }

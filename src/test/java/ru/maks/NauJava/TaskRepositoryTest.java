@@ -12,12 +12,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import jakarta.transaction.Transactional;
 import ru.maks.NauJava.dao.TaskRepository;
 import ru.maks.NauJava.dao.UserRepository;
+import ru.maks.NauJava.entity.Role;
 import ru.maks.NauJava.entity.Task;
 import ru.maks.NauJava.entity.TaskStatus;
 import ru.maks.NauJava.entity.User;
 
 @SpringBootTest
-@Transactional 
+@Transactional
 class TaskRepositoryTest {
 
     private final TaskRepository taskRepository;
@@ -31,11 +32,7 @@ class TaskRepositoryTest {
 
     @Test
     void testFindByStatusAndDeadlineBefore() {
-        User user = new User();
-        user.setName("TestUser_" + UUID.randomUUID());
-        user.setEmail(UUID.randomUUID() + "@test.com");
-        user.setPassword("password");
-        userRepository.save(user);
+        User user = createUser("TestUser_");
 
         Task task = new Task();
         task.setTitle("Просроченная задача");
@@ -47,10 +44,9 @@ class TaskRepositoryTest {
         List<Task> found = taskRepository.findByStatusAndDeadlineBefore(TaskStatus.NEW, LocalDateTime.now());
 
         Assertions.assertNotNull(found);
-        Assertions.assertFalse(found.isEmpty());
         boolean containsOurTask = found.stream()
                 .anyMatch(t -> t.getTitle().equals("Просроченная задача"));
-        Assertions.assertTrue(containsOurTask, "Метод не нашел созданную задачу");
+        Assertions.assertTrue(containsOurTask);
     }
 
     @Test
@@ -60,6 +56,7 @@ class TaskRepositoryTest {
         user.setName(uniqueName);
         user.setEmail(UUID.randomUUID() + "@test.com");
         user.setPassword("password");
+        user.setRole(Role.USER);
         userRepository.save(user);
 
         Task task = new Task();
@@ -71,20 +68,15 @@ class TaskRepositoryTest {
         List<Task> found = taskRepository.findByUserName(uniqueName);
 
         Assertions.assertNotNull(found);
-        Assertions.assertEquals(1, found.size(), "Должна быть найдена ровно одна задача");
+        Assertions.assertEquals(1, found.size());
         Assertions.assertEquals("Задача для поиска по имени", found.getFirst().getTitle());
         Assertions.assertEquals(uniqueName, found.getFirst().getUser().getName());
     }
 
-
     @Test
     void testFindByStatusAndDeadlineBefore_CriteriaApi() {
         String uniqueTitle = "CriteriaTask_" + UUID.randomUUID();
-        User user = new User();
-        user.setName("CriteriaUser_" + UUID.randomUUID());
-        user.setEmail(UUID.randomUUID() + "@test.com");
-        user.setPassword("password");
-        userRepository.save(user);
+        User user = createUser("CriteriaUser_");
 
         Task task = new Task();
         task.setTitle(uniqueTitle);
@@ -107,6 +99,7 @@ class TaskRepositoryTest {
         user.setName(uniqueName);
         user.setEmail(UUID.randomUUID() + "@test.com");
         user.setPassword("password");
+        user.setRole(Role.USER);
         userRepository.save(user);
 
         Task task = new Task();
@@ -120,5 +113,14 @@ class TaskRepositoryTest {
         Assertions.assertNotNull(found);
         Assertions.assertEquals(1, found.size());
         Assertions.assertEquals("Задача для Criteria поиска", found.getFirst().getTitle());
+    }
+
+    private User createUser(String prefix) {
+        User user = new User();
+        user.setName(prefix + UUID.randomUUID());
+        user.setEmail(UUID.randomUUID() + "@test.com");
+        user.setPassword("password");
+        user.setRole(Role.USER);
+        return userRepository.save(user);
     }
 }
