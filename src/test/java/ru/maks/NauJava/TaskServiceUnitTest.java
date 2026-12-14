@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ru.maks.NauJava.dao.NotificationRepository;
 import ru.maks.NauJava.dao.TaskRepository;
 import ru.maks.NauJava.dao.UserRepository;
 import ru.maks.NauJava.entity.Task;
@@ -29,13 +30,15 @@ class TaskServiceUnitTest {
     private TaskRepository taskRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private NotificationRepository notificationRepository;
 
     private TaskServiceImpl taskService;
     private User owner;
 
     @BeforeEach
     void setUp() {
-        taskService = new TaskServiceImpl(taskRepository, userRepository);
+        taskService = new TaskServiceImpl(taskRepository, userRepository, notificationRepository);
         owner = new User();
         owner.setId(1L);
         owner.setName("ivan");
@@ -97,5 +100,19 @@ class TaskServiceUnitTest {
 
         Assertions.assertThrows(NoSuchElementException.class,
                 () -> taskService.updateTaskStatus(10L, "ivan", TaskStatus.DONE));
+    }
+
+    @Test
+    void deleteTask_DeletesNotificationsAndTaskForOwner() {
+        Task ownedTask = new Task();
+        ownedTask.setId(5L);
+        ownedTask.setUser(owner);
+
+        when(taskRepository.findById(5L)).thenReturn(Optional.of(ownedTask));
+
+        taskService.deleteTask(5L, "ivan");
+
+        verify(notificationRepository).deleteByTaskId(5L);
+        verify(taskRepository).delete(ownedTask);
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ru.maks.NauJava.dao.NotificationRepository;
 import ru.maks.NauJava.dao.TaskRepository;
 import ru.maks.NauJava.dao.UserRepository;
 import ru.maks.NauJava.entity.Task;
@@ -26,15 +27,20 @@ public class TaskServiceImpl implements TaskService {
 
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
 
     /**
      * @param taskRepository репозиторий задач
      * @param userRepository репозиторий пользователей
+     * @param notificationRepository репозиторий оповещений
      */
     @Autowired
-    public TaskServiceImpl(TaskRepository taskRepository, UserRepository userRepository) {
+    public TaskServiceImpl(TaskRepository taskRepository,
+                           UserRepository userRepository,
+                           NotificationRepository notificationRepository) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.notificationRepository = notificationRepository;
     }
 
     @Override
@@ -135,6 +141,7 @@ public class TaskServiceImpl implements TaskService {
     @Override
     public void deleteTask(Long taskId, String username) {
         Task task = getOwnedTaskOrThrow(taskId, username);
+        notificationRepository.deleteByTaskId(task.getId());
         taskRepository.delete(task);
         log.info("Удалена задача id={} пользователя '{}'", taskId, username);
     }
